@@ -56,6 +56,8 @@ export class GitHubApi {
     if (!res.ok) {
       let msg = res.statusText
       try { msg = ((await res.json()) as { message?: string }).message ?? msg } catch { /* not JSON */ }
+      // In the dashboard, a rejected token logs the browser out (see watchForRejectedToken).
+      if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event('github-token-rejected'))
       throw new GitHubError(res.status, explain(res.status, msg))
     }
     return res.status === 204 ? (undefined as T) : ((await res.json()) as T)

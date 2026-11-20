@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { activePeople, getSettings, riceStaff } from '../lib/directory'
 import type { RiceStaff } from '../lib/types'
 import { adminHref, type AdminTab } from '../router'
-import { useNow, useTickets } from '../store/hooks'
+import { demoChosen, signedInEmail } from '../store/connection'
+import { useDemoStore, useNow, useTickets } from '../store/hooks'
 import { HowItWorks } from './HowItWorks'
+import { LoginPage } from './LoginPage'
 import { Queue } from './Queue'
 import { SettingsPage } from './SettingsPage'
 import { UsersPage } from './UsersPage'
@@ -21,10 +23,21 @@ function savedViewer(): RiceStaff {
 }
 
 export function AdminPage({ tab, ticketId }: { tab: AdminTab; ticketId: string | null }) {
+  const demo = useDemoStore()
+  // Live data needs a sign-in; the demo opens only after choosing it on the login page.
+  if (demo && !demoChosen()) return <LoginPage />
+  return <Dashboard tab={tab} ticketId={ticketId} />
+}
+
+function Dashboard({ tab, ticketId }: { tab: AdminTab; ticketId: string | null }) {
   const { tickets, loading } = useTickets()
   const now = useNow()
-  // Prototype-only identity switch. Phase 2 uses whoever's GitHub token is signed in.
-  const [viewer, setViewerState] = useState<RiceStaff>(savedViewer)
+  // Signed in with Google: the dashboard knows who you are from the Users page (matched by email).
+  const email = signedInEmail()
+  const me = email ? activePeople('rice').find(p => p.email.trim().toLowerCase() === email) : undefined
+  // Otherwise (demo, pasted token, or an email not on the Users page) pick who you are.
+  const [picked, setViewerState] = useState<RiceStaff>(savedViewer)
+  const viewer = me?.id ?? picked
   const setViewer = (v: RiceStaff) => {
     setViewerState(v)
     try { localStorage.setItem(VIEWER_KEY, v) } catch { /* ignore */ }
@@ -41,12 +54,16 @@ export function AdminPage({ tab, ticketId }: { tab: AdminTab; ticketId: string |
               <div className="eyebrow">Stockroom · Admin</div>
               <h1>Cylinder issues</h1>
             </div>
-            <label className="viewer">
-              Viewing as
-              <select value={viewer} onChange={e => setViewer(e.target.value as RiceStaff)}>
-                {activePeople('rice').map(p => <option key={p.id} value={p.id}>{p.name} · {p.title}</option>)}
-              </select>
-            </label>
+            {me ? (
+              <div className="signed-in"><span>Signed in as</span><strong>{me.name} · {me.title}</strong></div>
+            ) : (
+              <label className="viewer">
+                {email ? <>Signed in as {email} · acting as</> : 'Viewing as'}
+                <select value={viewer} onChange={e => setViewer(e.target.value as RiceStaff)}>
+                  {activePeople('rice').map(p => <option key={p.id} value={p.id}>{p.name} · {p.title}</option>)}
+                </select>
+              </label>
+            )}
           </div>
           <nav className="admin-tabs" aria-label="Admin sections">
             {tabs.map(([k, label]) => (

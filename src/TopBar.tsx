@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { config } from './config'
 import { fmtShort } from './lib/time'
 import { adminHref, reportHref } from './router'
-import { connect, disconnect } from './store/connection'
+import { chooseDemo, connect, disconnect } from './store/connection'
 import { GitHubStore } from './store/githubStore'
 import { useDemoStore, useStore, useStoreStatus } from './store/hooks'
 
@@ -11,7 +11,6 @@ export function TopBar({ page }: { page: 'report' | 'admin' }) {
   const store = useStore()
   const demo = useDemoStore()
   const status = useStoreStatus()
-  const [connecting, setConnecting] = useState(false)
   const [mail, setMail] = useState<{ state: 'idle' | 'starting' | 'running' } | { state: 'error'; message: string }>({ state: 'idle' })
 
   async function checkMail() {
@@ -29,11 +28,13 @@ export function TopBar({ page }: { page: 'report' | 'admin' }) {
   const reset = () => {
     if (confirm('Reset the demo? This throws away every change made in this browser and reloads the sample tickets.')) demo?.reset()
   }
-  const leave = () => {
-    if (confirm('Disconnect this browser from GitHub? The token is removed from this browser and the demo data comes back.')) {
-      disconnect(); location.reload()
+  const logOut = () => {
+    if (confirm('Log out of the tracker on this computer? You can sign in again any time.')) {
+      disconnect(); location.hash = '#/admin'; location.reload()
     }
   }
+  // Leave the demo for the login page.
+  const signIn = () => { chooseDemo(false); location.hash = '#/admin'; location.reload() }
 
   return (
     <>
@@ -60,7 +61,7 @@ export function TopBar({ page }: { page: 'report' | 'admin' }) {
           {demo ? (
             <>
               <button className="demo-bar__reset" onClick={reset}>Reset demo</button>
-              <button className="demo-bar__reset" onClick={() => setConnecting(true)}>Connect to GitHub</button>
+              <button className="demo-bar__reset" onClick={signIn}>Sign in</button>
             </>
           ) : (
             <>
@@ -69,19 +70,19 @@ export function TopBar({ page }: { page: 'report' | 'admin' }) {
                 {mail.state === 'starting' ? 'Starting…' : mail.state === 'running' ? 'Checking mail…' : 'Check mail now'}
               </button>
               <button className="demo-bar__reset" onClick={() => store.refresh?.().catch(() => {})} disabled={status?.syncing}>Refresh</button>
-              <button className="demo-bar__reset" onClick={leave}>Disconnect</button>
+              <button className="demo-bar__reset" onClick={logOut}>Log out</button>
             </>
           )}
         </div>
       </div>
       {status?.error && <div className="error-bar" role="alert">{status.error}</div>}
       {mail.state === 'error' && <div className="error-bar" role="alert">{mail.message} <button className="link-btn" style={{ color: 'inherit' }} onClick={() => setMail({ state: 'idle' })}>Dismiss</button></div>}
-      {connecting && <ConnectDialog onClose={() => setConnecting(false)} />}
     </>
   )
 }
 
-function ConnectDialog({ onClose }: { onClose: () => void }) {
+/** Paste a GitHub token by hand (the fallback to Sign in with Google). */
+export function ConnectDialog({ onClose, connectFn = connect }: { onClose: () => void; connectFn?: (token: string) => Promise<void> }) {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -91,7 +92,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
     if (!token.trim()) return
     setBusy(true); setError('')
     try {
-      await connect(token)
+      await connectFn(token)
       location.reload()
     } catch (err) {
       setError((err as Error).message)
