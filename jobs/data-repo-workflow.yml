@@ -6,9 +6,10 @@ name: Mail
 on:
   schedule:
     # Times are UTC. Chicago is UTC-6 in winter (UTC-5 in summer).
-    - cron: '*/15 13-23 * * 1-5' # every 15 min, about 7am-6pm on weekdays
-    - cron: '0 0-12 * * 1-5'     # hourly overnight on weekdays
-    - cron: '0 * * * 0,6'        # hourly on weekends
+    # Minutes are off the hour and quarter hour on purpose: GitHub drops many scheduled runs at those busy times.
+    - cron: '7,22,37,52 13-23 * * 1-5' # every 15 min, about 7am-6pm on weekdays
+    - cron: '7 0-12 * * 1-5'          # hourly overnight on weekdays
+    - cron: '7 * * * 0,6'             # hourly on weekends
   workflow_dispatch: {}          # "Run workflow" button (and "Check mail now" later)
 
 permissions:
