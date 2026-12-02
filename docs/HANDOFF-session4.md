@@ -5,7 +5,10 @@ Read [ROADMAP.md](ROADMAP.md) first.
 
 ## Where things stand
 
-The admin dashboard is behind a login page, ready for the boss demo.
+**The demo is done** (Carlos, Dec 2). Boss demo on **Mon Dec 7**. Everything is pushed and live:
+Google login on the admin page, reports and replies picked up in about a minute through the relay, copies for
+people left off a reply, and a "Fill test report" button on the live form (remove after the demo, see To do).
+Tested live on Dec 2 with RG-1012 and RG-1013 (both open; RG-1013 is In progress after Carlos's Airgas reply).
 
 - **Sign in with Google** (rice.edu only) is set up and tested on localhost Dec 2. Code from Nov 20 (`fdb0a89`):
   `src/store/googleLogin.ts`, `src/admin/LoginPage.tsx`, `src/store/connection.ts`.
@@ -42,6 +45,14 @@ When a reply from Airgas or staff reaches the tracker, the poller compares its T
 (`threadAddresses` in `jobs/mailer.ts`). Anyone left off gets a copy on the same thread from the tracker
 (`sendMissedCopies`), and the ticket gets a note "X didn't reply all, so the tracker sent a copy to …".
 Not retried if sending fails (the reply itself is already on the ticket). Unknown senders are not copied on.
+
+## Automatic follow-up timing (asked Dec 2)
+
+- Follow-up to Airgas: 12 business hours (9–5 Mon–Fri, Chicago) after the report with no Airgas reply
+  (`followUpDue`, `RESPONSE_LIMIT`), real form tickets only. ⚠ warning sign 12 business hours after the follow-up.
+- Sent by the mail job's timed steps, which only run on GitHub's hourly schedule (the relay starts the job only when
+  mail arrives). GitHub's schedule has been hours late, so a follow-up can go out late.
+- RG-1012 (no reply) is due for its follow-up around Fri Dec 4, 10 AM; its warning sign around Mon Dec 7, 2 PM.
 
 ## To do
 
