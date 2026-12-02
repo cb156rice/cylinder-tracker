@@ -7,6 +7,8 @@ export const config = {
     publicKey: 'H1Q42aO8GCaKtk5Qn',
   },
   trackerAddress: 'cylindertracker1@gmail.com',
+  /** Web app URL of the tracker relay (relay/Code.gs, …/exec). Empty = reports go by email only. */
+  reportRelay: '',
   dataRepo: { owner: 'cb156rice', name: 'cylinder-tracker-data' },
   // Admin login (src/store/googleLogin.ts). Both IDs are public; access is decided by who the
   // Sheet is shared with. Leave empty to show the "not set up yet" message on the login page.

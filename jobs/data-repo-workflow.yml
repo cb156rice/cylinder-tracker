@@ -4,13 +4,17 @@
 name: Mail
 
 on:
+  # Most runs are started right away by the relay (relay/Code.gs): a new report from the form, or new
+  # mail in the tracker inbox. The schedule is only a backstop and the clock for follow-ups and
+  # "Is it fixed?" check-ins. Minute 7 because GitHub drops many runs on the hour.
   schedule:
-    # Times are UTC. Chicago is UTC-6 in winter (UTC-5 in summer).
-    # Minutes are off the hour and quarter hour on purpose: GitHub drops many scheduled runs at those busy times.
-    - cron: '7,22,37,52 13-23 * * 1-5' # every 15 min, about 7am-6pm on weekdays
-    - cron: '7 0-12 * * 1-5'          # hourly overnight on weekdays
-    - cron: '7 * * * 0,6'             # hourly on weekends
-  workflow_dispatch: {}          # "Run workflow" button (and "Check mail now" later)
+    - cron: '7 * * * *'
+  workflow_dispatch:             # the relay, "Check mail now", and the Run workflow button
+    inputs:
+      report:
+        description: Report from the form (base64), sent by the relay
+        required: false
+        type: string
 
 permissions:
   issues: write
@@ -43,3 +47,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           AIRGAS_ADDRESSES: ${{ vars.AIRGAS_ADDRESSES }}
           STAFF_ADDRESSES: ${{ vars.STAFF_ADDRESSES }}
+          REPORT: ${{ inputs.report }}

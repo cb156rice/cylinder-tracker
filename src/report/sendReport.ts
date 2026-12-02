@@ -22,9 +22,17 @@ export function templateParams(p: ReportPayload): Record<string, string> {
   }
 }
 
+/** Hands the report straight to the tracker relay (relay/Code.gs), which starts the job right away. */
+async function sendToRelay(p: ReportPayload): Promise<void> {
+  if (!config.reportRelay) throw new Error('No relay set up')
+  // text/plain keeps this a "simple" request: Apps Script can't answer a CORS preflight.
+  const res = await fetch(config.reportRelay, { method: 'POST', body: JSON.stringify({ payload: encodePayload(p) }) })
+  const body = await res.json().catch(() => null) as { ok?: boolean; error?: string } | null
+  if (!res.ok || !body?.ok) throw new Error(body?.error || `Relay error ${res.status}`)
+}
+
 /** Sends the report to the tracker mailbox. The poller turns it into a ticket. */
-export async function sendReport(input: ReportInput): Promise<ReportPayload> {
-  const p = makePayload(input)
+async function sendEmail(p: ReportPayload): Promise<void> {
   try {
     await emailjs.send(config.emailjs.serviceId, config.emailjs.templateId, templateParams(p), { publicKey: config.emailjs.publicKey })
   } catch (err) {
@@ -36,5 +44,15 @@ export async function sendReport(input: ReportInput): Promise<ReportPayload> {
         : `The report couldn't be sent. Check your connection and try again, or email ${config.trackerAddress}.`,
     )
   }
-  return p
+}
+
+/**
+ * Sends the report two ways at once: straight to the tracker (a ticket within about a minute) and
+ * by email (the backup; the job skips the copy it already has). Succeeds if either one gets through.
+ */
+export async function sendReport(input: ReportInput): Promise<ReportPayload> {
+  const p = makePayload(input)
+  const [relay, email] = await Promise.allSettled([sendToRelay(p), sendEmail(p)])
+  if (relay.status === 'fulfilled' || email.status === 'fulfilled') return p
+  throw email.reason
 }

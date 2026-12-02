@@ -4,7 +4,7 @@ import { fakeGitHub } from '../src/store/fakeGitHub'
 import { GitHubStore } from '../src/store/githubStore'
 import { encodePayload, makePayload } from '../src/report/payload'
 import type { Mail } from './gmail'
-import { pollInbox, PROCESSED, SKIPPED, type MailBox } from './poller'
+import { addReport, pollInbox, PROCESSED, SKIPPED, type MailBox } from './poller'
 import { answerNote, fixAnswer, identify, parseAddress, stripQuoted } from './parse'
 
 const NOW = fromWall(2026, 11, 13, 10, 0)
@@ -122,5 +122,22 @@ describe('email parsing', () => {
     expect(identify('a <airgas@example.com>', 'ok', t, DIR)).toEqual({ kind: 'airgas', who: 'ruben' })
     expect(identify('a <airgas@example.com>', 'ok\n— Gordan', t, DIR)).toEqual({ kind: 'airgas', who: 'gordan' })
     expect(identify('s <staff@example.com>', 'ok\nJavier', t, DIR)).toEqual({ kind: 'staff', who: 'javier' })
+  })
+})
+
+describe('addReport (straight from the form, via the relay)', () => {
+  it('makes the ticket once; the email copy that arrives later is skipped', async () => {
+    const gh = fakeGitHub()
+    const store = new GitHubStore(gh.api(), () => NOW)
+    const at = new Date(NOW.getTime() - 60_000)
+    expect(await addReport(store, makePayload(REPORT, at, 'sub-m1'))).toBe('RG-1001')
+    expect(await addReport(store, makePayload(REPORT, at, 'sub-m1'))).toBeNull()
+
+    const { box, labels } = fakeMail([reportMail('m1', at)])
+    const r = await pollInbox(box, store, DIR, () => {})
+    expect(r.created).toEqual([])
+    expect(r.duplicates).toBe(1)
+    expect(labels.get('m1')).toContain(PROCESSED)
+    expect(await store.list()).toHaveLength(1)
   })
 })

@@ -7,6 +7,7 @@ import { confirmDelivery, receiveEmail } from '../src/lib/transitions'
 import type { ThreadEntry, Ticket } from '../src/lib/types'
 import type { GitHubStore } from '../src/store/githubStore'
 import type { Mail } from './gmail'
+import type { ReportPayload } from '../src/report/payload'
 import { answerNote, fixAnswer, identify, isCheckInReply, reportFromEmail, stripQuoted, ticketNumberInSubject, type Directory } from './parse'
 
 export interface MailBox {
@@ -28,6 +29,15 @@ const withRef = (before: Ticket, after: Ticket, ref: string): Ticket => {
   const i = before.thread.length
   if (i < thread.length) thread[i] = { ...thread[i], ref } as ThreadEntry
   return { ...after, thread }
+}
+
+/** Makes a ticket from a form report unless one already exists for it. Returns the new ticket's ID, or null if it was a duplicate. */
+export async function addReport(store: GitHubStore, report: ReportPayload): Promise<string | null> {
+  if (report.kind !== 'report' || report.v !== 1) throw new Error('not a report')
+  const ref = `report:${report.submissionId}`
+  const tickets = await store.list()
+  if (tickets.some(t => t.thread.some(e => e.ref === ref))) return null
+  return (await store.create(report.report, { at: new Date(report.submittedAt), ref })).id
 }
 
 export async function pollInbox(mail: MailBox, store: GitHubStore, dir: Directory, log: (s: string) => void = console.log): Promise<PollResult> {
