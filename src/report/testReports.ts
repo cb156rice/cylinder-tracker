@@ -28,10 +28,12 @@ export const testEmail: string | undefined = import.meta.env.DEV ? import.meta.e
 
 export function randomTestReport(): ReportInput {
   const s = pick(SCENARIOS)
+  const first = pick(FIRST), last = pick(LAST)
   return {
     ...s,
-    name: `${pick(FIRST)} ${pick(LAST)} (TEST)`,
-    email: testEmail ?? '',
+    name: `${first} ${last} (TEST)`,
+    // example.com never receives mail, so nothing real is used on the live site.
+    email: testEmail ?? `${first}.${last}@example.com`.toLowerCase(),
     phone: Math.random() < 0.6 ? `713-348-${digits(4)}` : '',
     room: `${1 + Math.floor(Math.random() * 4)}${digits(2)}`,
     order: s.category === 'notdelivered' || Math.random() < 0.4 ? `SO-${digits(7)}` : '',

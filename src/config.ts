@@ -7,6 +7,8 @@ export const config = {
     publicKey: 'H1Q42aO8GCaKtk5Qn',
   },
   trackerAddress: 'cylindertracker1@gmail.com',
+  /** Demo only: shows "Fill test report" on the public form. Set to false after the demo. */
+  testReportButton: true,
   /** Web app URL of the tracker relay (relay/Code.gs, …/exec). Empty = reports go by email only. */
   reportRelay: 'https://script.google.com/macros/s/AKfycbwW_ymOup2Gdg8cblUz1VFbHrG5Uwl6haTyslBLFExSY-C8IK6Y_75A8pPaCohXmviT/exec',
   dataRepo: { owner: 'cb156rice', name: 'cylinder-tracker-data' },

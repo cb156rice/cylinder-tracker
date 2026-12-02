@@ -5,6 +5,7 @@ import { addBiz, fmt } from '../lib/time'
 import type { ReportInput } from '../lib/types'
 import { sendReport, type ReportPayload } from './sendReport'
 import { randomTestReport, testEmail } from './testReports'
+import { config } from '../config'
 import './ReportPage.css'
 
 const EMPTY: ReportInput = { name: '', email: '', phone: '', order: '', building: '', otherBuilding: '', room: '', category: '', description: '' }
@@ -74,9 +75,9 @@ export function ReportPage() {
             <Success sent={submitted} onAnother={() => { setSubmitted(null); setForm(EMPTY); setErrors({}) }} />
           ) : (
             <form className="report-form" onSubmit={submit} noValidate>
-              {import.meta.env.DEV && (
+              {(import.meta.env.DEV || config.testReportButton) && (
                 <div className="test-fill">
-                  <span>{testEmail ? <>Local testing · fills as <strong>{testEmail}</strong></> : <>Local testing · set VITE_TEST_EMAIL in .env.local to fill your email</>}</span>
+                  <span>{testEmail ? <>Local testing · fills as <strong>{testEmail}</strong></> : <>Demo · fills the form with a made-up report</>}</span>
                   <button type="button" className="btn" onClick={() => { setForm(randomTestReport()); setErrors({}) }}>Fill test report</button>
                 </div>
               )}
