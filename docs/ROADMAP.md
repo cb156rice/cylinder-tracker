@@ -47,7 +47,7 @@ Business hours are 9 AM–5 PM, Monday–Friday, Houston time.
 
 | Original design | Built | Why |
 |---|---|---|
-| Replies appear instantly | Within about 15 min, or ~1 min with **Check mail now** | Scheduled Actions only; no server |
+| Replies appear instantly | About 1 min: the relay (Apps Script, `relay/`) starts the job when mail arrives; reports go straight from the form to the relay | GitHub's schedule is unreliable (hours late); now an hourly backstop |
 | Form shows the ticket ID right away | "You'll get an email with your ticket number" | The public form can't write to the private repo |
 | Coordinator sets status and complexity (Low/Medium/High) | Airgas's first reply sets In progress; no sizes; due date = Airgas's date or 2 business days | Rice usually can't act on these issues; Airgas drives them |
 | Javier emailed only on escalation | Javier copied on every email | Decided Nov 18 |

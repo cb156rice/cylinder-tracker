@@ -24,6 +24,18 @@ The admin dashboard is behind a login page, ready for the boss demo.
   Share as Viewer with staff only; General access must stay Restricted.
 - Client ID and Sheet ID are in `src/config.ts` (public identifiers).
 
+## Relay (added Dec 2)
+
+GitHub's scheduled runs were arriving 4–8 hours apart, so reports sat in the inbox. Now:
+- The form posts each report to a Google Apps Script web app (`relay/Code.gs`, owned by cylindertracker1@gmail.com,
+  URL in `config.reportRelay`), which starts `mail.yml` with the report as the `report` input. Ticket in ~1 min.
+  The form also still emails the report; the job dedupes by `report:<submissionId>`.
+- The relay checks the inbox every minute (`after:<last check>`) and starts `mail.yml` only when mail arrived.
+- `mail.yml` schedule is now hourly (backstop + follow-ups/check-ins). Data repo copy updated via the API.
+- Relay token: fine-grained `tracker relay`, cylinder-tracker-data only, Actions: Read and write; stored in the
+  script's Script properties as `GITHUB_TOKEN`. Setup steps: `relay/README.md`.
+- Concurrency group `mail` keeps one pending run; a dropped pending report run is covered by the email copy.
+
 ## To do
 
 1. Share the key Sheet with each staff member who should get in (Viewer).
