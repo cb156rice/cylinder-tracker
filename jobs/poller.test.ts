@@ -4,6 +4,7 @@ import { fakeGitHub } from '../src/store/fakeGitHub'
 import { GitHubStore } from '../src/store/githubStore'
 import { encodePayload, makePayload } from '../src/report/payload'
 import type { Mail } from './gmail'
+import { sendMissedCopies } from './mailer'
 import { addReport, pollInbox, PROCESSED, SKIPPED, type MailBox } from './poller'
 import { answerNote, fixAnswer, identify, parseAddress, stripQuoted } from './parse'
 
@@ -139,5 +140,39 @@ describe('addReport (straight from the form, via the relay)', () => {
     expect(r.duplicates).toBe(1)
     expect(labels.get('m1')).toContain(PROCESSED)
     expect(await store.list()).toHaveLength(1)
+  })
+})
+
+describe('replies without "reply all"', () => {
+  const reply = (id: string, from: string, to: string, cc = ''): Mail => ({
+    id, threadId: 't', date: NOW, from, to, cc, subject: 'Re: [RG-1001] Leak · SST 315', messageId: `<${id}@x>`, text: `Message ${id}` })
+
+  it('finds who was left off, both ways, and nothing on a reply all', async () => {
+    const store = new GitHubStore(fakeGitHub().api(), () => NOW)
+    await addReport(store, makePayload(REPORT, NOW, 'sub-1'))
+    const { box } = fakeMail([
+      reply('a1', 'Chris <airgas@example.com>', 'Rice Stockroom <cylindertracker1@gmail.com>'),
+      reply('a2', 'Chris <airgas@example.com>', 'cylindertracker1@gmail.com', '"cb156" <Staff@example.com>'),
+      reply('s1', 'cb156 <staff@example.com>', 'cylindertracker1@gmail.com'),
+    ])
+    const r = await pollInbox(box, store, DIR, () => {})
+    expect(r.copies.map(c => [c.mail.id, c.fromName, c.missing])).toEqual([
+      ['a1', 'Ruben', ['staff@example.com']],
+      ['s1', 'Israel', ['airgas@example.com']],
+    ])
+  })
+
+  it('sends the copy on the same thread and notes it on the ticket', async () => {
+    const store = new GitHubStore(fakeGitHub().api(), () => NOW)
+    await addReport(store, makePayload(REPORT, NOW, 'sub-1'))
+    const { box } = fakeMail([reply('a1', 'Chris <airgas@example.com>', 'cylindertracker1@gmail.com')])
+    const r = await pollInbox(box, store, DIR, () => {})
+    const sent: string[] = []
+    const done = await sendMissedCopies({ async send(raw) { sent.push(raw); return 'g1' }, async messageIdOf() { return '' } }, store, DIR, r.copies, NOW, () => {})
+    expect(done).toHaveLength(1)
+    expect(sent[0]).toContain('To: staff@example.com')
+    expect(sent[0]).toContain('In-Reply-To: <a1@x>')
+    await store.refresh()
+    expect((await store.list())[0].thread.at(-1)).toMatchObject({ kind: 'note', text: expect.stringContaining("Ruben didn't reply all") })
   })
 })

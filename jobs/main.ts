@@ -11,7 +11,7 @@ import { Gmail } from './gmail'
 import { parseDirectory } from './parse'
 import { setSettings } from '../src/lib/directory'
 import { timedSteps } from './steps'
-import { sendOutbox } from './mailer'
+import { sendMissedCopies, sendOutbox } from './mailer'
 import { addReport, pollInbox } from './poller'
 import { decodePayload } from '../src/report/payload'
 
@@ -40,6 +40,7 @@ async function main() {
 
   const r = await pollInbox(gmail, store, dir)
   if (direct) r.created.unshift(direct)
+  const copies = r.copies.length ? await sendMissedCopies(gmail, store, dir, r.copies, new Date()) : []
   console.log('Follow-ups and "Is it fixed?" check-ins')
   const steps = await timedSteps(store, new Date())
   console.log('Sending queued emails')
@@ -48,6 +49,7 @@ async function main() {
     '### Mail poller',
     `- New tickets: ${r.created.join(', ') || 'none'}`,
     `- Replies added: ${r.replies.join(', ') || 'none'}`,
+    `- Copies for people left off a reply: ${copies.join(', ') || 'none'}`,
     `- Follow-ups to Airgas: ${steps.followedUp.join(', ') || 'none'}`,
     `- "Is it fixed?" check-ins: asked ${steps.asked.join(', ') || 'none'}; answers ${r.answers.join(', ') || 'none'}`,
     `- Skipped (not tracker mail): ${r.skipped.length}`,

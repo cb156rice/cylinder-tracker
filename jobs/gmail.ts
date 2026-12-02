@@ -12,6 +12,9 @@ export interface Mail {
   subject: string
   messageId: string
   text: string
+  /** Raw To and Cc headers, to see who a reply left off. */
+  to?: string
+  cc?: string
 }
 
 export class Gmail {
@@ -57,7 +60,7 @@ export class Gmail {
     const h = (name: string) => m.payload.headers?.find(x => x.name.toLowerCase() === name.toLowerCase())?.value ?? ''
     return {
       id: m.id, threadId: m.threadId, date: new Date(Number(m.internalDate)),
-      from: h('From'), subject: h('Subject'), messageId: h('Message-ID') || `gmail:${m.id}`,
+      from: h('From'), to: h('To'), cc: h('Cc'), subject: h('Subject'), messageId: h('Message-ID') || `gmail:${m.id}`,
       text: bodyText(m.payload),
     }
   }

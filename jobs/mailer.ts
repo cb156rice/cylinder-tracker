@@ -13,6 +13,7 @@ import { PEOPLE, isCheckIn, openingSubject, recipients } from '../src/lib/rules'
 import type { RiceStaff, ThreadEntry, Ticket } from '../src/lib/types'
 import type { GitHubStore } from '../src/store/githubStore'
 import type { Directory } from './parse'
+import type { Mail } from './gmail'
 
 export interface MailSender {
   /** Sends an RFC 2822 message; returns the Gmail id of the sent message. */
@@ -35,6 +36,61 @@ export interface Outgoing {
   reporterOnly?: boolean
 }
 
+/** Who is on a ticket's email thread (demo addresses): Airgas first if anyone at Airgas is on it, then Rice staff. */
+export function threadAddresses(t: Ticket, dir: Directory): string[] {
+  return recipients(t).to.length ? [dir.airgas[0], dir.staff[0]] : [dir.staff[0]]
+}
+
+/** Names behind a demo address on this ticket, for notes: "Israel, Javier". */
+function namesAt(t: Ticket, address: string, dir: Directory): string {
+  const r = recipients(t)
+  return (address === dir.airgas[0] ? r.to : address === dir.staff[0] ? r.cc : []).map(p => PEOPLE[p].name).join(', ') || address
+}
+
+/** Someone replied on a ticket without "reply all": who was left off, and what they said. */
+export interface MissedCopy { ticket: Ticket; mail: Mail; fromName: string; text: string; missing: string[] }
+
+/** Pure: the copy for the people a reply left off, threaded onto the same conversation. */
+export function composeCopy(t: Ticket, c: MissedCopy, dir: Directory): Outgoing {
+  const ids = [...threadMessageIds(t).filter(id => id !== c.mail.messageId), c.mail.messageId]
+  const subject = `Re: ${openingSubject(t)}`
+  const names = c.missing.map(a => namesAt(t, a, dir)).join(', ')
+  const blocks = {
+    paragraphs: [`${c.fromName} replied on ${t.id} but didn't copy you, so the tracker is passing it on. Their message:`],
+    quote: c.text,
+    signoff: ['Rice Stockroom cylinder tracker'],
+  }
+  const footer = `Ticket ${t.id} · Order ${t.order}\nPlease reply all and keep [${t.id}] in the subject so your reply is added to the ticket.`
+  const demo = `In real use this goes to ${names}.`
+  return {
+    to: c.missing, cc: [], subject, inReplyTo: c.mail.messageId, references: ids, wouldGoTo: names,
+    text: `[DEMO] ${demo}\n\n${renderText(blocks)}\n\n--\n${footer}`,
+    html: renderHtml(blocks, { eyebrow: `Rice Stockroom · Cylinder issue ${t.id}`, demo, footer }),
+  }
+}
+
+/** Sends each missed copy and notes it on the ticket. A failure is logged, not retried (the reply is already on the ticket). */
+export async function sendMissedCopies(mail: MailSender, store: GitHubStore, dir: Directory, copies: MissedCopy[], now: Date, log: (s: string) => void = console.log): Promise<string[]> {
+  const done: string[] = []
+  for (const c of copies) {
+    try {
+      const t = c.ticket
+      const out = composeCopy(t, c, dir)
+      const mid = `<${t.id.toLowerCase()}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}@cylinder-tracker>`
+      await mail.send(toMime(out, config.trackerAddress, mid, now))
+      await store.update(t.id, (x, n) => ({
+        ...x,
+        thread: [...x.thread, { kind: 'note', at: n.toISOString(), text: `${c.fromName} didn't reply all, so the tracker sent a copy to ${out.wouldGoTo}` }],
+      }))
+      done.push(`${t.id} → ${out.wouldGoTo}`)
+      log(`  ⤷ ${t.id}: copy of ${c.fromName}'s reply sent to ${out.wouldGoTo}`)
+    } catch (err) {
+      log(`  ! could not send the copy on ${c.ticket.id}: ${(err as Error).message}`)
+    }
+  }
+  return done
+}
+
 /** Pure: what to send for one entry. */
 export function composeEmail(t: Ticket, e: ThreadEntry, dir: Directory): Outgoing {
   const r = recipients(t)
@@ -54,9 +110,8 @@ export function composeEmail(t: Ticket, e: ThreadEntry, dir: Directory): Outgoin
   }
 
   const wouldGoTo = `${r.to.map(p => PEOPLE[p].name).join(', ') || 'nobody at Airgas'} · cc ${[...r.cc.map(p => PEOPLE[p].name), `${first} (reporter)`].join(', ')}`
-  const airgas = dir.airgas[0], staff = dir.staff[0]
-  const to = r.to.length ? [airgas] : [staff]
-  const cc = to.includes(staff) ? [] : [staff]
+  const [main, ...cc] = threadAddresses(t, dir)
+  const to = [main]
 
   const ids = threadMessageIds(t)
   const subject = ids.length ? `Re: ${openingSubject(t)}` : openingSubject(t)

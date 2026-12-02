@@ -36,6 +36,13 @@ GitHub's scheduled runs were arriving 4–8 hours apart, so reports sat in the i
   script's Script properties as `GITHUB_TOKEN`. Setup steps: `relay/README.md`.
 - Concurrency group `mail` keeps one pending run; a dropped pending report run is covered by the email copy.
 
+## Missed "reply all" (added Dec 2)
+
+When a reply from Airgas or staff reaches the tracker, the poller compares its To/Cc with the thread's addresses
+(`threadAddresses` in `jobs/mailer.ts`). Anyone left off gets a copy on the same thread from the tracker
+(`sendMissedCopies`), and the ticket gets a note "X didn't reply all, so the tracker sent a copy to …".
+Not retried if sending fails (the reply itself is already on the ticket). Unknown senders are not copied on.
+
 ## To do
 
 1. Share the key Sheet with each staff member who should get in (Viewer).

@@ -8,7 +8,10 @@ import type { ThreadEntry, Ticket } from '../src/lib/types'
 import type { GitHubStore } from '../src/store/githubStore'
 import type { Mail } from './gmail'
 import type { ReportPayload } from '../src/report/payload'
-import { answerNote, fixAnswer, identify, isCheckInReply, reportFromEmail, stripQuoted, ticketNumberInSubject, type Directory } from './parse'
+import { config } from '../src/config'
+import { PEOPLE } from '../src/lib/rules'
+import { threadAddresses, type MissedCopy } from './mailer'
+import { addressesIn, answerNote, fixAnswer, identify, parseAddress, isCheckInReply, reportFromEmail, stripQuoted, ticketNumberInSubject, type Directory } from './parse'
 
 export interface MailBox {
   search(q: string): Promise<string[]>
@@ -21,7 +24,11 @@ export const PROCESSED = 'tracker/processed'
 export const SKIPPED = 'tracker/skipped'
 const QUERY = `in:inbox -label:${PROCESSED} -label:${SKIPPED} newer_than:30d`
 
-export interface PollResult { created: string[]; replies: string[]; answers: string[]; skipped: string[]; duplicates: number }
+export interface PollResult {
+  created: string[]; replies: string[]; answers: string[]; skipped: string[]; duplicates: number
+  /** Replies that left someone off (no "reply all"); main sends them a copy. */
+  copies: MissedCopy[]
+}
 
 /** Tags the first entry this email added (the email or the answer itself, not the notes after it) with its Message-ID. */
 const withRef = (before: Ticket, after: Ticket, ref: string): Ticket => {
@@ -41,7 +48,7 @@ export async function addReport(store: GitHubStore, report: ReportPayload): Prom
 }
 
 export async function pollInbox(mail: MailBox, store: GitHubStore, dir: Directory, log: (s: string) => void = console.log): Promise<PollResult> {
-  const result: PollResult = { created: [], replies: [], answers: [], skipped: [], duplicates: 0 }
+  const result: PollResult = { created: [], replies: [], answers: [], skipped: [], duplicates: 0, copies: [] }
   const ids = await mail.search(QUERY)
   log(`${ids.length} new email(s) in the tracker inbox`)
   if (!ids.length) return result
@@ -83,8 +90,10 @@ export async function pollInbox(mail: MailBox, store: GitHubStore, dir: Director
         const id = `RG-${n}`
         if (seen.has(m.messageId)) { result.duplicates++ } else {
           const text = stripQuoted(m.text) || '(empty message)'
+          let speaker = ''
           const t = await store.update(id, (t, _now) => {
             const who = identify(m.from, text, t, dir)
+            speaker = who.kind === 'unknown' ? '' : PEOPLE[who.who]?.name ?? ''
             if (who.kind === 'unknown') {
               return { ...t, thread: [...t.thread, { kind: 'note', at: m.date.toISOString(), text: `Email from ${who.name || who.address}: ${text}`, ref: m.messageId }] }
             }
@@ -93,6 +102,12 @@ export async function pollInbox(mail: MailBox, store: GitHubStore, dir: Director
           byId.set(id, t); seen.add(m.messageId)
           result.replies.push(id)
           log(`  ↩ ${id} reply added from ${what}`)
+          // Not "reply all": pass it on to whoever on the thread didn't get it.
+          if (speaker) {
+            const got = new Set([...addressesIn(m.to), ...addressesIn(m.cc), parseAddress(m.from).address, config.trackerAddress.toLowerCase()])
+            const missing = threadAddresses(t, dir).filter(a => a && !got.has(a))
+            if (missing.length) result.copies.push({ ticket: t, mail: m, fromName: speaker, text, missing })
+          }
         }
       } else {
         await mail.addLabel(m.id, skipped)

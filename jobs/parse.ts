@@ -10,6 +10,11 @@ export function parseAddress(header: string): { name: string; address: string } 
   return { name: '', address: header.trim().toLowerCase() }
 }
 
+/** Every email address in a To/Cc header, lowercased. */
+export function addressesIn(header: string | undefined): string[] {
+  return (header ?? '').match(/[^\s<>,;"']+@[^\s<>,;"']+/g)?.map(a => a.toLowerCase()) ?? []
+}
+
 export function ticketNumberInSubject(subject: string): number | null {
   const m = /\[RG-(\d+)\]/i.exec(subject)
   return m ? Number(m[1]) : null
