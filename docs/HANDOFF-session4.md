@@ -45,6 +45,9 @@ Not retried if sending fails (the reply itself is already on the ticket). Unknow
 
 ## To do
 
+0. **After the boss demo (Mon Dec 7):** set `testReportButton: false` in `src/config.ts` and push, to hide
+   "Fill test report" on the live form. Demo considered done by Carlos on Dec 2.
+
 1. Share the key Sheet with each staff member who should get in (Viewer).
 2. When the dashboard token expires (90 days from Dec 2, ~Mar 2, 2027): regenerate it on GitHub and paste it into A1.
    Nobody has to sign in again unless the old token is rejected (then they land on the login page and sign in).
