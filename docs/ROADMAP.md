@@ -54,7 +54,7 @@ Business hours are 9 AM–5 PM, Monday–Friday, Houston time.
 | Delivery schedule matching, "Today's deliveries" tab, 4 PM confirmation | Removed; replaced by the "Is it fixed?" check after the due date | Airgas runs its own deliveries; also catches quiet fixes |
 | Visit agenda and driver stop sheet printouts | Removed | Airgas controls visits and driver routes |
 | One-click signed Yes/No links | Yes/No **mailto** buttons that open a reply with YES or NO | Signed links need a server; the poller already reads replies |
-| Rice SSO admin login | GitHub token pasted into the dashboard once | No server to handle SSO |
+| Rice SSO admin login | **Sign in with Google** (rice.edu accounts); the GitHub token is read from a private Sheet shared only with staff | No server to handle SSO; Google decides who can read the Sheet |
 | "Draft with Claude" | "Write it for me" fills a simple template (Claude is Phase 4) | Needs an Anthropic API key |
 
 ---
@@ -118,8 +118,9 @@ Questions for Rice IT and the stockroom:
 - [ ] Open questions: should a reporter's YES close the ticket or wait for the lead (`autoCloseOnConfirm`,
       now on)? Should Rice holidays pause the clock? Which other buildings get cylinders, and who coordinates them?
 - [ ] FAQ and install guide content for the public form (from Robert)
-- [ ] Login page for the admin view: check the signed-in GitHub username against the Users page (real access control is
-      GitHub repo access; the login page decides what the dashboard shows)
+- [x] Login page for the admin view ✅ Dec 2, 2026: Sign in with Google (Rice accounts). Access = who the
+      "Cylinder tracker key" Sheet is shared with; the signed-in email is matched to the Users page.
+      Google Cloud app is unverified (sensitive scope), so people see a one-time "unverified app" screen; fine under 100 users.
 - [ ] Turn off demo mode: fill in real addresses on the Users page, then make the mailer send to them and to reporters
 
 ## Known limits of the GitHub-only setup

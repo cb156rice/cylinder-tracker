@@ -12,9 +12,9 @@ export const config = {
   // Sheet is shared with. Leave empty to show the "not set up yet" message on the login page.
   google: {
     /** OAuth client ID of type "Web application" (…apps.googleusercontent.com). */
-    clientId: '',
+    clientId: '244960626664-6qj7kr3uorf3j062qsuvjd1ui596htqm.apps.googleusercontent.com',
     /** ID of the private Sheet whose cell A1 holds the GitHub token (from its URL: /d/<id>/edit). */
-    sheetId: '',
+    sheetId: '11Y0ooJ79HoQZmdCjX7T2fu0wIc3GQZ8TKE7q7OKu0is',
     /** Only accounts at this domain can sign in. */
     domain: 'rice.edu',
   },
